@@ -1,9 +1,9 @@
 // ============================================================
-// BodyProfile Tracker — 공용 앱 코드 (V8.5)
+// BodyProfile Tracker — 공용 앱 코드 (V8.6)
 // 페이지마다 window.PROFILE 값으로 사용자를 고른다: index.html = "me", wife.html = "wife"
 // 사용자별로 다른 것: 저장 키, 프로그램, 목표, 화면 문구, 루틴 항목, 구글 시트 탭 접두어
 // ============================================================
-const APP_VERSION="V8.5";
+const APP_VERSION="V8.6";
 const PROFILES={
   me:{
     storageKey:"bp_v4_straight_set_2026",
@@ -378,12 +378,21 @@ function renderWeek(){
   weekGrid.querySelectorAll("[data-att]").forEach(x=>x.onchange=()=>{state.attendance[x.dataset.att]=x.checked;save();renderSummary()});
 }
 function getProgram(){return PROGRAM[family(activeProgramDay())]||[]}
-// 운동별 세트 수를 사용자가 조정할 수 있게 하되 기본 프로그램 값은 그대로 유지
+// 세트 수 우선순위(V8.6): 오늘 이 종목에서 정한 값 → 같은 종목(대체운동 포함) 지난 수행 세션의 세트 수 → 프로그램 기본값
 function setCount(it){
   if(it.type==="cardio")return 1;
-  const key=exerciseScope(it.id,altName(it.id));
-  const v=n(state.sessionSetCounts[key]??state.customSets[it.id]);
+  const name=altName(it.id),key=exerciseScope(it.id,name);
+  const v=n(state.sessionSetCounts[key])||previousCount(it.id,name,it)||n(state.customSets[it.id]);
   return v?clamp(Math.round(v),1,10):it.sets;
+}
+// 지난 세션에서 이 종목을 실제로 한 세트 수 (세트 수를 조정했다면 조정한 값)
+// 그 뒤 프로그램 기본 세트 수가 바뀌었다면(planned 기록과 다르면) 새 프로그램 값을 따른다.
+function previousCount(id,name,it){
+  const p=getPrevious(id,name);
+  if(!p||!p.performed)return 0;
+  it=it||getProgram().find(x=>x.id===id);
+  if(it&&n(p.planned)&&n(p.planned)!==it.sets)return 0;
+  return clamp(Math.round(n(p.count)),1,10);
 }
 
 // 대체 종목별 중량·횟수 프로필: 과거 기록을 덮어쓰지 않고 종목별로 따로 저장
@@ -402,6 +411,7 @@ const ALT_BASELINES={
  "시티드 레그컬":{weight:40,reps:12},"라잉 레그컬":{weight:35,reps:12},
  "머신 크런치":{weight:30,reps:15}
 };
+function altBaseline(name){return CFG===PROFILES.me?(ALT_BASELINES[name]||{}):{}}
 function altName(id){return state.alternativeSession[sessionKey()+"_"+id]||state.alternatives[id]||"기본 운동"}
 function altProfileKey(id,name){return id+"::"+name}
 function exerciseScope(id,name){return JSON.stringify([sessionKey(),id,name||"기본 운동"])}
@@ -425,17 +435,18 @@ function captureExercise(id,name){
  }
  state.sessionExerciseData[key]={sets,count};state.sessionSetCounts[key]=count;
 }
-function restoreExercise(id,name){
+function restoreExercise(id,name,fallbackCount){
  const it=getProgram().find(x=>x.id===id);if(!it)return;
  const scope=exerciseScope(id,name),entry=state.sessionExerciseData[scope];
- const count=Number(state.sessionSetCounts[scope]??entry?.count??it.sets);
+ const count=clamp(Math.round(n(state.sessionSetCounts[scope]??entry?.count)||previousCount(id,name)||n(fallbackCount)||it.sets),1,10);
  const preset=state.alternativeProfiles[altProfileKey(id,name)]||{};
- const baseline=ALT_BASELINES[name]||{};
+ const baseline=altBaseline(name);
  for(let i=1;i<=10;i++){
   const key=sessionKey()+"_"+id+"_s"+i;
   const previous=resolvePreviousSet(id,name,i);
   const existing=entry?.sets?.[i];
   if(i>count){delete state.setData[key];delete state.sets[key];continue}
+  // 다른 종목에서 넘어온 값이 남지 않도록 지난 기록 → 저장된 프로필 → 기준값 순으로 다시 채운다
   // Stored set has priority, followed by past matching exercise, then recommended starting values.
   const weight=present(existing?.weight)?existing.weight:present(previous?.weight)?previous.weight:present(preset[i]?.weight)?preset[i].weight:present(baseline.weight)?baseline.weight:it.startWeight??"";
   const reps=present(existing?.reps)?existing.reps:present(previous?.reps)?previous.reps:present(preset[i]?.reps)?preset[i].reps:present(baseline.reps)?baseline.reps:(it.startReps??"");
@@ -462,7 +473,7 @@ function seedVisibleExercise(id,name){
  for(let i=1;i<=count;i++){
   const key=sessionKey()+"_"+id+"_s"+i;
   if(state.setData[key])continue;
-  const old=entry.sets?.[i],prev=resolvePreviousSet(id,name,i),preset=state.alternativeProfiles[altProfileKey(id,name)]?.[i]||{},baseline=ALT_BASELINES[name]||{};
+  const old=entry.sets?.[i],prev=resolvePreviousSet(id,name,i),preset=state.alternativeProfiles[altProfileKey(id,name)]?.[i]||{},baseline=altBaseline(name);
   const weight=present(old?.weight)?old.weight:present(prev?.weight)?prev.weight:present(preset.weight)?preset.weight:present(baseline.weight)?baseline.weight:it.startWeight??"";
   const reps=present(old?.reps)?old.reps:present(prev?.reps)?prev.reps:present(preset.reps)?preset.reps:present(baseline.reps)?baseline.reps:(it.startReps??"");
   state.setData[key]={...old,weight,reps,completed:!!(old?.completed??state.sets[key])};
@@ -470,22 +481,20 @@ function seedVisibleExercise(id,name){
  }
  captureExercise(id,name);
 }
-function alternativePrevious(id,name){
- const rows=state.sessions.filter(s=>s.date!==today()&&s.details?.[id]?.alternative===name)
- .sort((a,b)=>String(b.date).localeCompare(String(a.date)));
- return rows[0]?.details?.[id]?.sets||null;
-}
 function changeAlternative(id,newName){
  newName=String(newName||"").trim();if(!newName)return;
  const old=altName(id);if(old===newName)return;
+ const it=getProgram().find(x=>x.id===id);if(!it)return;
  seedVisibleExercise(id,old);
  captureExercise(id,old);
- const it=getProgram().find(x=>x.id===id);if(!it)return;
+ const before=setCount(it);
  state.alternativeSession[sessionKey()+"_"+id]=newName;
  state.alternatives[id]=newName;
- restoreExercise(id,newName);
+ restoreExercise(id,newName,before);
  captureExercise(id,newName);
  save();renderWorkout();snapshot();
+ const p=getPrevious(id,newName),c=setCount(it);
+ toast(p&&p.performed?`${newName} · 지난 ${shortDate(p.date)} 기록 ${c}세트 불러옴`:`${newName} · 첫 기록 · ${c}세트로 시작`);
 }
 function changeSetCount(id,delta){
  const it=getProgram().find(x=>x.id===id);if(!it||it.type==="cardio")return;
@@ -498,7 +507,7 @@ function changeSetCount(id,delta){
  entry.count=next;state.sessionExerciseData[scope]=entry;
  if(next>oldCount){
    for(let i=oldCount+1;i<=next;i++){
-     const k=sessionKey()+"_"+id+"_s"+i,old=entry.sets?.[i],past=resolvePreviousSet(id,name,i),baseline=ALT_BASELINES[name]||{},preset=state.alternativeProfiles[altProfileKey(id,name)]?.[i]||{};
+     const k=sessionKey()+"_"+id+"_s"+i,old=entry.sets?.[i],past=resolvePreviousSet(id,name,i),baseline=altBaseline(name),preset=state.alternativeProfiles[altProfileKey(id,name)]?.[i]||{};
      const row={weight:old?.weight??past?.weight??preset.weight??baseline.weight??it.startWeight??"",reps:old?.reps??past?.reps??preset.reps??baseline.reps??it.startReps??"",completed:!!old?.completed};
      state.setData[k]=row;state.sets[k]=row.completed;
    }
@@ -535,9 +544,9 @@ function renderWorkout(){
       <div class="exleft"><div class="exicon">${it.emoji}</div><button class="bigcheck ${complete?"on":""}" data-excomplete="${it.id}" aria-label="${it.ko} 전체 완료">${complete?"✓":"○"}</button></div>
       <div><div class="extitle"><a href="${youtube(it.id)}" target="_blank" rel="noopener">${index+1}. ${it.ko}<span>${it.en}</span></a>${it.main?'<span class="pill">⭐ 중량 사수</span>':""}</div>
       <div class="badges"><span class="badge ${it.main?"main":""}">${it.type==="cardio"?it.en:`${count}×${it.reps}${it.unit==="초"||/[회초]$/.test(it.reps)?"":"회"}`}</span>${it.rest?`<span class="badge">휴식 ${it.rest}초</span>`:""}<span class="badge">${it.part}</span>${altName(it.id)!=="기본 운동"?`<span class="badge new">대체: ${altName(it.id)}</span>`:""}${it.newMachine?'<span class="badge new">NEW 머신 · 첫 중량 입력</span>':""}</div>
-      <p class="prev">${prev?`지난 세션: ${prev.summary}`:it.newMachine?"첫 사용 · 머신 중량을 입력하세요":it.bodyweight?"맨몸 운동 · 반복/시간만 기록":"지난 세션 기록 없음"}</p>${it.tip?`<p class="tip">${it.tip}</p>`:""}
+      <p class="prev">${it.type==="cardio"?(prev&&prev.performed?`지난 수행: ${shortDate(prev.date)}`:""):prev?`${prev.performed?"지난 세션":"지난 세션(미수행)"}: ${prev.summary}`:it.newMachine?"첫 사용 · 머신 중량을 입력하세요":it.bodyweight?"맨몸 운동 · 반복/시간만 기록":"지난 세션 기록 없음"}</p>${it.tip?`<p class="tip">${it.tip}</p>`:""}
       ${status?`<div class="status ${status.type}" data-main-status="${it.id}">${status.text}</div>`:""}${alt}${drop}
-      <div class="sets">${rows}</div>${it.type==="strength"?`<div class="settools"><span>현재 ${count}세트 · 1~10세트 조정</span><div><button class="settoolbtn remove" data-setcount="-1" data-exid="${it.id}">− 세트</button> <button class="settoolbtn add" data-setcount="1" data-exid="${it.id}">＋ 세트</button></div></div>`:""}<textarea class="memo" data-note="${session}_${it.id}" placeholder="운동 메모">${state.notes[`${session}_${it.id}`]||""}</textarea></div>
+      <div class="sets">${rows}</div>${it.type==="strength"?`<div class="settools"><span>현재 ${count}세트${prev&&prev.performed?` · 지난 ${prev.count}세트`:""}${prev&&prev.performed&&n(prev.planned)&&n(prev.planned)!==it.sets?` (프로그램 변경 ${prev.planned}→${it.sets})`:""} · 프로그램 ${it.sets}세트</span><div><button class="settoolbtn remove" data-setcount="-1" data-exid="${it.id}">− 세트</button> <button class="settoolbtn add" data-setcount="1" data-exid="${it.id}">＋ 세트</button></div></div>`:""}<textarea class="memo" data-note="${session}_${it.id}" placeholder="운동 메모">${state.notes[`${session}_${it.id}`]||""}</textarea></div>
     </article>`;
   }).join("");
   exerciseList.querySelectorAll("[data-step]").forEach(bindHoldStep);
@@ -672,19 +681,44 @@ function renderSummary(){
   WEEK.slice(0,6).forEach(([id],i)=>{if(state.attendance[`${isoAdd(m,i)}_${id}`])attended++});
   attendanceBadge.textContent=`활동 출석 ${attended}/6`;
 }
+function sameAlternative(d,name){
+  const want=name||"기본 운동",got=d?.alternative||"기본 운동";
+  return got===want;
+}
+// 세트를 하나라도 완료했으면 '수행'. 완료 표시가 없던 옛 기록은 값이 있으면 수행으로 본다.
+function performedDetail(d){
+  const sets=d?.sets||[];if(!sets.length)return false;
+  if(sets.some(x=>x&&x.completed))return true;
+  if(sets.some(x=>x&&"completed" in x))return false;
+  return sets.some(x=>n(x?.weight)>0||n(x?.reps)>0);
+}
+function setText(x,it){
+  const w=n(x.weight),r=n(x.reps),unit=it?.unit==="초"?"초":"회";
+  return w>0?`${w}kg×${r}`:`${r}${unit}`;
+}
 function getPrevious(id,alternative){
-  const actual=activeProgramDay();
+  const actual=activeProgramDay(),it=getProgram().find(x=>x.id===id);
   const rows=state.sessions.filter(s=>family(s.day)===family(actual)&&s.date!==today()).sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+  let fallback=null;
   for(let i=rows.length-1;i>=0;i--){
     const d=rows[i].details?.[id];
-    if(d?.alternative&&d.alternative!==(alternative||"기본 운동"))continue;
-    if(d?.sets?.length)return{sets:d.sets,summary:d.sets.map(x=>`${x.weight||0}kg×${x.reps||0}`).join(" · ")};
-    if(["bench","squat","rdl"].includes(id)&&n(rows[i][id]))return{sets:[{weight:n(rows[i][id]),reps:0}],summary:`${n(rows[i][id])}kg`};
+    if(d&&!sameAlternative(d,alternative))continue;
+    if(d?.sets?.length){
+      const performed=performedDetail(d);
+      const done=d.sets.filter(x=>x&&x.completed),shown=done.length?done:d.sets;
+      const res={sets:d.sets,date:rows[i].date,performed,count:n(d.setCount)||d.sets.length,planned:n(d.planned),
+        summary:`${shortDate(rows[i].date)} · `+shown.map(x=>setText(x,it)).join(" · ")};
+      if(performed)return res;
+      fallback=fallback||res;continue;
+    }
+    if(!d&&["bench","squat","rdl"].includes(id)&&n(rows[i][id])&&(alternative||"기본 운동")==="기본 운동")return{sets:[{weight:n(rows[i][id]),reps:0}],date:rows[i].date,performed:false,count:0,summary:`${n(rows[i][id])}kg`};
   }
-  return null;
+  return fallback;
 }
+function shortDate(d){const [,m,dd]=String(d||"").split("-");return m?`${Number(m)}/${Number(dd)}`:""}
 function mainLiftStatus(id){
-  const hist=state.sessions.filter(s=>s.date!==today()).sort((a,b)=>String(a.date).localeCompare(String(b.date))).map(s=>n(s.details?.[id]?.topWeight||s[id])).filter(Boolean);
+  const name=altName(id);
+  const hist=state.sessions.filter(s=>s.date!==today()&&(s.details?.[id]?sameAlternative(s.details[id],name)&&performedDetail(s.details[id]):name==="기본 운동")).sort((a,b)=>String(a.date).localeCompare(String(b.date))).map(s=>n(s.details?.[id]?.topWeight||s[id])).filter(Boolean);
   const current=topWeight(id);
   if(!current||!hist.length)return{type:"good",text:"오늘 중량 입력 시 유지 여부 판정"};
   const prev=hist.at(-1);if(current>=prev)return{type:"good",text:"근손실 방어 중 · 지난 중량 유지/상승"};
@@ -731,10 +765,10 @@ function snapshot(){
   const day=activeProgramDay(),stats=getStats(),details={},main={bench:0,squat:0,rdl:0};
   for(const it of getProgram()){
     const sets=[];for(let i=1;i<=setCount(it);i++){const r=state.setData[`${sessionKey()}_${it.id}_s${i}`]||{};sets.push({weight:n(r.weight),reps:n(r.reps),completed:!!r.completed,setNumber:i})}
-    const top=Math.max(0,...sets.map(x=>x.weight));details[it.id]={sets,setCount:setCount(it),alternative:altName(it.id),topWeight:top,dropSet:!!state.dropsets[`${sessionKey()}_${it.id}`]};if(it.id in main)main[it.id]=top;
+    const top=Math.max(0,...sets.map(x=>x.weight));details[it.id]={sets,setCount:setCount(it),planned:it.sets,alternative:altName(it.id),topWeight:top,dropSet:!!state.dropsets[`${sessionKey()}_${it.id}`]};if(it.id in main)main[it.id]=top;
   }
   for(const it of getProgram())if(it.type==="strength")captureExercise(it.id,altName(it.id));
-  const snap={date:today(),day,totalSets:stats.total,doneSets:stats.done,volume:Math.round(stats.volume),duration:elapsedSeconds(),details,programVersion:8.0,...main};
+  const snap={date:today(),day,totalSets:stats.total,doneSets:stats.done,volume:Math.round(stats.volume),duration:elapsedSeconds(),details,programVersion:APP_VERSION,...main};
   const idx=state.sessions.findIndex(s=>s.date===snap.date&&s.day===snap.day&&!s.catchupFor);if(idx>=0)state.sessions[idx]=Object.assign(state.sessions[idx],snap);else state.sessions.push(snap);
   if(stats.total&&stats.done===stats.total){markAttendanceForCompletedSession(day);scheduleSync(1500)}
   save();renderDashboard();renderArchive();renderCharts();
