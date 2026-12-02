@@ -3,7 +3,7 @@
 // 페이지마다 window.PROFILE 값으로 사용자를 고른다: index.html = "me", wife.html = "wife"
 // 사용자별로 다른 것: 저장 키, 프로그램, 목표, 화면 문구, 루틴 항목, 구글 시트 탭 접두어
 // ============================================================
-const APP_VERSION="V8.7";
+const APP_VERSION="V8.7.1";
 const PROFILES={
   me:{
     storageKey:"bp_v4_straight_set_2026",
@@ -51,7 +51,8 @@ const PROFILES={
       {date:"2026-09-07",time:"21:13",device:"620",weight:80.6,muscle:37.6,fat:17.9,fatMass:14.4,visceral:5,whr:0.81,bmr:1799,score:87,ecw:0.374},
       {date:"2026-10-06",time:"20:34",device:"270S",weight:79.3,muscle:36.0,fat:20.1,waist:83.8,fatMass:15.9,visceral:6,whr:0.82,bmr:1739,score:82,phase:6.8},
       {date:"2026-10-07",time:"21:02",device:"620",weight:79.0,muscle:37.1,fat:17.4,fatMass:13.8,visceral:5,whr:0.80,bmr:1779,score:86,ecw:0.372},
-      {date:"2026-11-07",time:"18:12",device:"270S",weight:82.0,muscle:37.6,fat:19.5,waist:86.2,fatMass:16.0,visceral:6,whr:0.83,bmr:1796,score:85,phase:7.0}
+      {date:"2026-11-07",time:"18:12",device:"270S",weight:82.0,muscle:37.6,fat:19.5,waist:86.2,fatMass:16.0,visceral:6,whr:0.83,bmr:1796,score:85,phase:7.0},
+      {date:"2026-12-02",time:"20:02",device:"270S",weight:81.4,muscle:37.1,fat:20.2,waist:85.5,fatMass:16.5,visceral:6,whr:0.83,bmr:1773,score:83,phase:7.1}
     ],
     guessDevice:date=>date==="2026-09-01"||date==="2026-10-06"||date>="2026-10-08"?"270S":"620",
     habits:[
@@ -148,7 +149,7 @@ const PROFILES={
 };
 const CFG=PROFILES[window.PROFILE]||PROFILES.me;
 // V8.5 InBody 결과지 반영 버전·추가 지표 (상태 로딩보다 먼저 선언)
-const INBODY_SHEETS_VERSION="2026-11-12";
+const INBODY_SHEETS_VERSION="2026-12-03";
 const BODY_EXTRA_KEYS=["fatMass","visceral","whr","bmr","score","phase","ecw"];
 function isCardioId(id){return id==="swim"||id==="run"||id==="stretch"}
 // 사용자별 화면 문구·루틴 체크 항목 채우기 (스크립트가 본문 끝에 있어 DOM은 이미 준비됨)
@@ -910,7 +911,7 @@ function renderDashboard(){
   weightText.textContent=w?`현재 ${w.value}kg · 2월 목표 ${GOAL.goalW}kg · ${Math.round(wp)}%${today()<=REVERSE_UNTIL?` · ${CFG.labels.phaseUntil} ${CFG.labels.phase}(증가 허용)`:""}`:"체중 기록 필요";
   fatText.textContent=f?`현재 ${f.value}% · 2월 목표 ${GOAL.goalF}% · ${Math.round(fp)}%`:"체지방 기록 필요";
   muscleText.textContent=mu?`현재 ${mu.value}kg · 하한 ${GOAL.muscleFloor}kg`:`${GOAL.muscleFloor}kg 이상 사수`;
-  waistText.textContent=wa?`현재 ${wa.value}cm (${wa.date.slice(5)}) · 목표 ${GOAL.goalWaist}cm · ${CFG.labels.phase} 판정 기준`:"주 1회 아침 공복 · 배꼽 높이";
+  waistText.textContent=wa?`현재 ${wa.value}cm (${wa.date.slice(5)}) · 목표 ${GOAL.goalWaist}cm${today()<=REVERSE_UNTIL?` · ${CFG.labels.phase} 판정 기준`:" · 감량기"}`:"주 1회 아침 공복 · 배꼽 높이";
   muscleWarning.innerHTML=mu?(mu.value<GOAL.muscleFloor?`<div class="status warn">⚠️ 골격근 ${GOAL.muscleFloor}kg 미만 · 칼로리/볼륨 점검</div>`:`<div class="status good">골격근 ${GOAL.muscleFloor}kg 이상 사수 중</div>`):"";
   sessionLogs.innerHTML=state.sessions.slice(-10).reverse().map(s=>`<div class="log"><span>${s.date} · ${dayLabel(s.day)}${isCatchup(s)?" (보충)":""}</span><b>${s.doneSets||0}/${s.totalSets||0} · ${(s.volume||0).toLocaleString()}kg · ${fmt(s.duration||0)}</b></div>`).join("")||'<p class="prev">운동 기록이 없습니다.</p>';
 }
