@@ -1,9 +1,9 @@
 // ============================================================
-// BodyProfile Tracker — 공용 앱 코드 (V8.6)
+// BodyProfile Tracker — 공용 앱 코드 (V8.7)
 // 페이지마다 window.PROFILE 값으로 사용자를 고른다: index.html = "me", wife.html = "wife"
 // 사용자별로 다른 것: 저장 키, 프로그램, 목표, 화면 문구, 루틴 항목, 구글 시트 탭 접두어
 // ============================================================
-const APP_VERSION="V8.6";
+const APP_VERSION="V8.7";
 const PROFILES={
   me:{
     storageKey:"bp_v4_straight_set_2026",
@@ -223,7 +223,7 @@ function defaults(){
   return{
     schemaVersion:8.0,day:defaultDayForToday(),checks:{},sets:{},inputs:{},notes:{},attendance:{},body:[],sessions:[],
     setData:{},sessionMeta:{},settings:{sound:true,vibration:true},celebration:{},
-    dropsets:{},habits:{},catchups:{},alternatives:{},alternativePresets:{},alternativeProfiles:{},alternativeSession:{},customSets:{},sessionExerciseData:{},sessionSetCounts:{},archiveMeta:{v6StartedAt:null}
+    dropsets:{},habits:{},catchups:{},alternatives:{},alternativePresets:{},alternativeProfiles:{},alternativeSession:{},customSets:{},sessionExerciseData:{},sessionSetCounts:{},lastSetCounts:{},setCountLocked:{},archiveMeta:{v6StartedAt:null}
   }
 }
 function loadAndMigrate(){
@@ -257,7 +257,7 @@ function applyInbodySheets(x){
 }
 function migrateState(old){
   const x=Object.assign(defaults(),old||{});
-  for(const k of ["checks","sets","inputs","notes","attendance","setData","sessionMeta","celebration","dropsets","habits","catchups","alternatives","alternativePresets","alternativeProfiles","alternativeSession","customSets","sessionExerciseData","sessionSetCounts"]){
+  for(const k of ["checks","sets","inputs","notes","attendance","setData","sessionMeta","celebration","dropsets","habits","catchups","alternatives","alternativePresets","alternativeProfiles","alternativeSession","customSets","sessionExerciseData","sessionSetCounts","lastSetCounts","setCountLocked"]){
     if(!x[k]||typeof x[k]!=="object"||Array.isArray(x[k]))x[k]={};
   }
   if(!Array.isArray(x.body))x.body=[];
@@ -274,6 +274,7 @@ function migrateState(old){
     return row;
   });
   applyInbodySheets(x);
+  if(!x.lastSetCountsBuilt){buildLastSetCounts(x);x.lastSetCountsBuilt=APP_VERSION}
   x.body.sort((a,b)=>String(a.date).localeCompare(String(b.date)));
   // V4/V5 종목 단위 입력값을 세트 데이터로 보완
   for(const [base,val] of Object.entries(x.inputs)){
@@ -378,12 +379,54 @@ function renderWeek(){
   weekGrid.querySelectorAll("[data-att]").forEach(x=>x.onchange=()=>{state.attendance[x.dataset.att]=x.checked;save();renderSummary()});
 }
 function getProgram(){return PROGRAM[family(activeProgramDay())]||[]}
-// 세트 수 우선순위(V8.6): 오늘 이 종목에서 정한 값 → 같은 종목(대체운동 포함) 지난 수행 세션의 세트 수 → 프로그램 기본값
+// 세트 수 우선순위(V8.7)
+//  1) 오늘 이 종목에서 직접 +/-로 바꿨거나 이미 세트를 완료했다면 오늘 값
+//  2) 저장된 '지난 수행 세트 수'(lastSetCounts, 종목·대체운동별)
+//  3) 세션 기록에서 찾은 지난 수행 세트 수
+//  4) 프로그램 기본값
+// 앱이 화면을 그리며 자동으로 채운 오늘 값은 1)에 해당하지 않으므로, 옛 버전이 잘못 채운 값도 다시 계산된다.
+function lastKey(id,name){return id+"|"+(name||"기본 운동")}
+function scopeStarted(id,name){
+  const scope=exerciseScope(id,name);
+  if((name||"기본 운동")===altName(id)){
+    for(let i=1;i<=10;i++){const r=state.setData[`${sessionKey()}_${id}_s${i}`];if(r&&r.completed)return true}
+  }
+  const e=state.sessionExerciseData[scope];
+  return !!(e&&Object.values(e.sets||{}).some(x=>x&&x.completed));
+}
+function todayCountFixed(id,name){
+  const scope=exerciseScope(id,name);
+  return !!n(state.sessionSetCounts[scope])&&(!!state.setCountLocked[scope]||scopeStarted(id,name));
+}
+function savedCount(it,name){
+  const L=(state.lastSetCounts||{})[lastKey(it.id,name)];
+  if(L&&n(L.count)){
+    if(n(L.planned)&&n(L.planned)!==it.sets)return 0;   // 그 뒤 프로그램 기본 세트 수가 바뀜 → 새 프로그램 값
+    return clamp(Math.round(n(L.count)),1,10);
+  }
+  return previousCount(it.id,name,it);
+}
 function setCount(it){
   if(it.type==="cardio")return 1;
   const name=altName(it.id),key=exerciseScope(it.id,name);
-  const v=n(state.sessionSetCounts[key])||previousCount(it.id,name,it)||n(state.customSets[it.id]);
-  return v?clamp(Math.round(v),1,10):it.sets;
+  if(todayCountFixed(it.id,name))return clamp(Math.round(n(state.sessionSetCounts[key])),1,10);
+  return savedCount(it,name)||it.sets;
+}
+function rememberSetCount(it,name,count){
+  if(!it||it.type==="cardio"||!n(count))return;
+  state.lastSetCounts=state.lastSetCounts||{};
+  state.lastSetCounts[lastKey(it.id,name)]={count:clamp(Math.round(n(count)),1,10),planned:it.sets,date:today()};
+}
+// 처음 한 번: 지금까지의 세션 기록으로 '지난 수행 세트 수'를 채운다
+function buildLastSetCounts(x){
+  x.lastSetCounts=x.lastSetCounts||{};
+  const rows=[...(x.sessions||[])].sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+  for(const s of rows)for(const [id,d] of Object.entries(s.details||{})){
+    if(!d||!Array.isArray(d.sets)||!performedDetail(d))continue;
+    const k=lastKey(id,d.alternative),cur=x.lastSetCounts[k];
+    if(cur&&String(cur.date)>String(s.date))continue;
+    x.lastSetCounts[k]={count:n(d.setCount)||d.sets.length,planned:n(d.planned),date:s.date};
+  }
 }
 // 지난 세션에서 이 종목을 실제로 한 세트 수 (세트 수를 조정했다면 조정한 값)
 // 그 뒤 프로그램 기본 세트 수가 바뀌었다면(planned 기록과 다르면) 새 프로그램 값을 따른다.
@@ -426,7 +469,7 @@ function resolvePreviousSet(id,name,no){
 function captureExercise(id,name){
  const it=getProgram().find(x=>x.id===id);if(!it)return;
  const key=exerciseScope(id,name),entry=state.sessionExerciseData[key]||{sets:{}};
- const count=Number(state.sessionSetCounts[key]??entry.count??state.customSets[id]??it.sets);
+ const count=n(state.sessionSetCounts[key])||n(entry.count)||(it.type==="cardio"?1:savedCount(it,name))||it.sets;
  const sets={...(entry.sets||{})};
  for(let i=1;i<=Math.min(10,Math.max(1,count));i++){
   const k=sessionKey()+"_"+id+"_s"+i;
@@ -438,7 +481,7 @@ function captureExercise(id,name){
 function restoreExercise(id,name,fallbackCount){
  const it=getProgram().find(x=>x.id===id);if(!it)return;
  const scope=exerciseScope(id,name),entry=state.sessionExerciseData[scope];
- const count=clamp(Math.round(n(state.sessionSetCounts[scope]??entry?.count)||previousCount(id,name)||n(fallbackCount)||it.sets),1,10);
+ const count=clamp(Math.round((todayCountFixed(id,name)?n(state.sessionSetCounts[scope]??entry?.count):0)||savedCount(it,name)||n(fallbackCount)||it.sets),1,10);
  const preset=state.alternativeProfiles[altProfileKey(id,name)]||{};
  const baseline=altBaseline(name);
  for(let i=1;i<=10;i++){
@@ -461,6 +504,7 @@ function seedVisibleExercise(id,name){
  const scope=exerciseScope(id,name);
  let entry=state.sessionExerciseData[scope];
  const count=setCount(it);
+ if(!todayCountFixed(id,name)){state.sessionSetCounts[scope]=count;if(entry)entry.count=count}
  if(!entry){
   entry={sets:{},count};
   // On migration, preserve current visible legacy sets, including gaps.
@@ -502,7 +546,8 @@ function changeSetCount(id,delta){
  const next=clamp(oldCount+delta,1,10);if(next===oldCount)return;
  seedVisibleExercise(id,name);
  captureExercise(id,name);
- state.sessionSetCounts[scope]=next;
+ state.sessionSetCounts[scope]=next;state.setCountLocked[scope]=true;
+ rememberSetCount(it,name,next);
  const entry=state.sessionExerciseData[scope]||{sets:{}};
  entry.count=next;state.sessionExerciseData[scope]=entry;
  if(next>oldCount){
@@ -546,7 +591,7 @@ function renderWorkout(){
       <div class="badges"><span class="badge ${it.main?"main":""}">${it.type==="cardio"?it.en:`${count}×${it.reps}${it.unit==="초"||/[회초]$/.test(it.reps)?"":"회"}`}</span>${it.rest?`<span class="badge">휴식 ${it.rest}초</span>`:""}<span class="badge">${it.part}</span>${altName(it.id)!=="기본 운동"?`<span class="badge new">대체: ${altName(it.id)}</span>`:""}${it.newMachine?'<span class="badge new">NEW 머신 · 첫 중량 입력</span>':""}</div>
       <p class="prev">${it.type==="cardio"?(prev&&prev.performed?`지난 수행: ${shortDate(prev.date)}`:""):prev?`${prev.performed?"지난 세션":"지난 세션(미수행)"}: ${prev.summary}`:it.newMachine?"첫 사용 · 머신 중량을 입력하세요":it.bodyweight?"맨몸 운동 · 반복/시간만 기록":"지난 세션 기록 없음"}</p>${it.tip?`<p class="tip">${it.tip}</p>`:""}
       ${status?`<div class="status ${status.type}" data-main-status="${it.id}">${status.text}</div>`:""}${alt}${drop}
-      <div class="sets">${rows}</div>${it.type==="strength"?`<div class="settools"><span>현재 ${count}세트${prev&&prev.performed?` · 지난 ${prev.count}세트`:""}${prev&&prev.performed&&n(prev.planned)&&n(prev.planned)!==it.sets?` (프로그램 변경 ${prev.planned}→${it.sets})`:""} · 프로그램 ${it.sets}세트</span><div><button class="settoolbtn remove" data-setcount="-1" data-exid="${it.id}">− 세트</button> <button class="settoolbtn add" data-setcount="1" data-exid="${it.id}">＋ 세트</button></div></div>`:""}<textarea class="memo" data-note="${session}_${it.id}" placeholder="운동 메모">${state.notes[`${session}_${it.id}`]||""}</textarea></div>
+      <div class="sets">${rows}</div>${it.type==="strength"?`<div class="settools"><span>${setToolText(it)}</span><div><button class="settoolbtn remove" data-setcount="-1" data-exid="${it.id}">− 세트</button> <button class="settoolbtn add" data-setcount="1" data-exid="${it.id}">＋ 세트</button></div></div>`:""}<textarea class="memo" data-note="${session}_${it.id}" placeholder="운동 메모">${state.notes[`${session}_${it.id}`]||""}</textarea></div>
     </article>`;
   }).join("");
   exerciseList.querySelectorAll("[data-step]").forEach(bindHoldStep);
@@ -715,6 +760,15 @@ function getPrevious(id,alternative){
   }
   return fallback;
 }
+function setToolText(it){
+  const name=altName(it.id),count=setCount(it),L=(state.lastSetCounts||{})[lastKey(it.id,name)];
+  let last="";
+  if(L&&n(L.count)){
+    const changed=n(L.planned)&&n(L.planned)!==it.sets;
+    last=` · 지난 ${L.count}세트${L.date&&L.date!==today()?`(${shortDate(L.date)})`:""}${changed?` · 프로그램 변경 ${L.planned}→${it.sets}`:""}`;
+  }
+  return `현재 ${count}세트${last} · 프로그램 ${it.sets}세트`;
+}
 function shortDate(d){const [,m,dd]=String(d||"").split("-");return m?`${Number(m)}/${Number(dd)}`:""}
 function mainLiftStatus(id){
   const name=altName(id);
@@ -768,6 +822,7 @@ function snapshot(){
     const top=Math.max(0,...sets.map(x=>x.weight));details[it.id]={sets,setCount:setCount(it),planned:it.sets,alternative:altName(it.id),topWeight:top,dropSet:!!state.dropsets[`${sessionKey()}_${it.id}`]};if(it.id in main)main[it.id]=top;
   }
   for(const it of getProgram())if(it.type==="strength")captureExercise(it.id,altName(it.id));
+  for(const it of getProgram()){const d=details[it.id];if(it.type!=="cardio"&&d&&d.sets.some(x=>x.completed))rememberSetCount(it,d.alternative,d.setCount)}
   const snap={date:today(),day,totalSets:stats.total,doneSets:stats.done,volume:Math.round(stats.volume),duration:elapsedSeconds(),details,programVersion:APP_VERSION,...main};
   const idx=state.sessions.findIndex(s=>s.date===snap.date&&s.day===snap.day&&!s.catchupFor);if(idx>=0)state.sessions[idx]=Object.assign(state.sessions[idx],snap);else state.sessions.push(snap);
   if(stats.total&&stats.done===stats.total){markAttendanceForCompletedSession(day);scheduleSync(1500)}
