@@ -3,7 +3,7 @@
 // 페이지마다 window.PROFILE 값으로 사용자를 고른다: index.html = "me", wife.html = "wife"
 // 사용자별로 다른 것: 저장 키, 프로그램, 목표, 화면 문구, 루틴 항목, 구글 시트 탭 접두어
 // ============================================================
-const APP_VERSION="V8.8";
+const APP_VERSION="V8.8.1";
 const PROFILES={
   me:{
     storageKey:"bp_v4_straight_set_2026",
@@ -17,7 +17,7 @@ const PROFILES={
     ex("extrot","케이블 외회전","Cable External Rotation","회전근개",2,"좌우 15",45,false,false,true,"🔄",null,{tip:"워밍업 · 가벼운 무게 · 팔꿈치를 옆구리에 붙이고 바깥으로 · 수영 어깨 부상 예방"}),
     ex("lat","랫풀다운","Lat Pulldown","등·광배",4,"8~10",90,true,false,false,"⬇️",60,{tip:"수영 추진력의 핵심 · 팔꿈치를 옆구리로 끌어내리기 · 상체 젖히지 않기"}),
     ex("straightarm","스트레이트암 풀다운","Straight-arm Pulldown","광배·풀 동작",3,"12~15",60,false,false,true,"🏊",null,{tip:"자유형 캐치→풀과 같은 궤적 · 팔꿈치 살짝 굽혀 고정 · 상체는 세운 채(허리 숙이지 않기)"}),
-    ex("seatedrow","시티드로우 머신","Chest-supported Row","등",4,"10",90,true,false,false,"🔙",80,{tip:"가슴 패드에 밀착 · 날개뼈를 모으며 당기기"}),
+    ex("seatedrow","시티드로우 머신","Chest-supported Row","등",4,"10",90,true,false,false,"🔙",80,{tip:"기본 = 짐80 듀얼 시티드로우 · 가슴 패드에 밀착 · 날개뼈를 모으며 당기기 · 다른 기구는 대체 운동에서 선택"}),
     ex("chestpress","체스트프레스 머신","Chest Press Machine","가슴",3,"8~10",90,true,false,false,"💪",60,{tip:"수영은 당기는 운동 위주 → 미는 운동은 3세트로 · 등받이에 등 전체 밀착"}),
     ex("pecdeck","A1 · 펙덱 플라이","Pec Deck Fly","가슴",3,"12~15",20,false,false,true,"🦋",null,{tip:"펙덱 1번 기구 · 끝나면 옆 펙덱으로 바로 이동 (휴식 20초)"}),
     ex("reversepecdeck","A2 · 리버스 펙덱","Reverse Pec Deck","후면어깨",3,"15",60,false,false,true,"🦋",null,{tip:"펙덱 2번 기구 · 수영으로 앞쪽에 쏠린 어깨 균형 · 끝나면 60초 휴식 후 A1"}),
@@ -155,6 +155,8 @@ const PROFILES={
   }
 };
 const CFG=PROFILES[window.PROFILE]||PROFILES.me;
+// V8.8.1 기구 기록 정정 목록 (상태 로딩보다 먼저 선언)
+const ALT_FIXES=[{id:"fix-1209-seatedrow",date:"2026-12-09",ex:"seatedrow",name:"매트릭스 다이버징 시티드로우",profile:"me"}];
 // V8.5 InBody 결과지 반영 버전·추가 지표 (상태 로딩보다 먼저 선언)
 const INBODY_SHEETS_VERSION="2026-12-03";
 const BODY_EXTRA_KEYS=["fatMass","visceral","whr","bmr","score","phase","ecw"];
@@ -205,7 +207,7 @@ const YOUTUBE={
 const ALTERNATIVES={
   bench:["기본 운동","프라임 플랫 체스트프레스","왓슨 애니멀 체스트프레스","스미스 벤치프레스"],
   chestpress:["기본 운동","프라임 플랫 체스트프레스","왓슨 애니멀 체스트프레스","인클라인 머신 프레스","바벨 벤치프레스(의사 허용 시)"],
-  seatedrow:["기본 운동","체스트 서포티드 로우","수퍼도지바","케이블 시티드로우"],
+  seatedrow:["기본 운동","매트릭스 다이버징 시티드로우","체스트 서포티드 로우","수퍼도지바","케이블 시티드로우"],
   pecdeck:["기본 운동","케이블 크로스오버"],straightarm:["기본 운동","로프 스트레이트암 풀다운","풀오버 머신"],
   extrot:["기본 운동","밴드 외회전","옆으로 누워 덤벨 외회전"],pallof:["기본 운동","밴드 팔로프 프레스"],hipext:["기본 운동","글루트 킥백 머신"],
   hipthrust:["기본 운동","글루트 드라이브 머신","스미스 힙 쓰러스트","덤벨 글루트 브릿지"],reversepecdeck:["기본 운동","케이블 리어델트 플라이"],
@@ -264,6 +266,27 @@ function applyInbodySheets(x){
   }
   x.inbodySheetsVersion=INBODY_SHEETS_VERSION;
 }
+// V8.8.1: 기구를 바꿨는데 기본 운동으로 기록된 세션을 바로잡는다 (한 번만 실행)
+// 12/9 시티드로우 = 매트릭스 다이버징 시티드로우 (기본 운동 = 짐80 듀얼 시티드로우)
+function fixKnownAlternatives(x){
+  x.altFixes=x.altFixes||{};let changed=false;
+  for(const f of ALT_FIXES){
+    if(x.altFixes[f.id]||(f.profile&&CFG!==PROFILES[f.profile]))continue;
+    for(const s of x.sessions||[]){
+      const d=s.details?.[f.ex];
+      if(s.date!==f.date||!d||(d.alternative&&d.alternative!=="기본 운동"))continue;
+      d.alternative=f.name;changed=true;
+      const sk=`${s.date}_${s.day}`,oldScope=JSON.stringify([sk,f.ex,"기본 운동"]),newScope=JSON.stringify([sk,f.ex,f.name]);
+      for(const store of ["sessionExerciseData","sessionSetCounts","setCountLocked"]){
+        if(x[store]&&x[store][oldScope]!==undefined&&x[store][newScope]===undefined){x[store][newScope]=x[store][oldScope];delete x[store][oldScope]}
+      }
+      x.alternativeSession=x.alternativeSession||{};x.alternativeSession[`${sk}_${f.ex}`]=f.name;
+    }
+    if(x.lastSetCounts){const k=f.ex+"|기본 운동";if(x.lastSetCounts[k]?.date===f.date)delete x.lastSetCounts[k]}
+    x.altFixes[f.id]=true;
+  }
+  if(changed)buildLastSetCounts(x);
+}
 function migrateState(old){
   const x=Object.assign(defaults(),old||{});
   for(const k of ["checks","sets","inputs","notes","attendance","setData","sessionMeta","celebration","dropsets","habits","catchups","alternatives","alternativePresets","alternativeProfiles","alternativeSession","customSets","sessionExerciseData","sessionSetCounts","lastSetCounts","setCountLocked"]){
@@ -283,6 +306,7 @@ function migrateState(old){
     return row;
   });
   applyInbodySheets(x);
+  fixKnownAlternatives(x);
   if(!x.lastSetCountsBuilt){buildLastSetCounts(x);x.lastSetCountsBuilt=APP_VERSION}
   x.body.sort((a,b)=>String(a.date).localeCompare(String(b.date)));
   // V4/V5 종목 단위 입력값을 세트 데이터로 보완
