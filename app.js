@@ -1,9 +1,9 @@
 // ============================================================
-// BodyProfile Tracker — 공용 앱 코드 (V8.7)
+// BodyProfile Tracker — 공용 앱 코드 (V8.8)
 // 페이지마다 window.PROFILE 값으로 사용자를 고른다: index.html = "me", wife.html = "wife"
 // 사용자별로 다른 것: 저장 키, 프로그램, 목표, 화면 문구, 루틴 항목, 구글 시트 탭 접두어
 // ============================================================
-const APP_VERSION="V8.7.1";
+const APP_VERSION="V8.8";
 const PROFILES={
   me:{
     storageKey:"bp_v4_straight_set_2026",
@@ -25,21 +25,28 @@ const PROFILES={
     ex("dipspushmachine","딥스/푸시다운 머신","Dips / Pushdown Machine","삼두",3,"12",60,false,true,false,"⇣",35,{tip:"스트로크 마지막 밀어내기(피니시) 근육"}),
     ex("armcurlmachine","암컬 머신","Arm Curl Machine","이두",2,"12",60,false,false,false,"💪",30)
   ],
+  // V8.8: 일요일 하체 · 힙업 중심. 엉덩이 종목을 먼저(힘이 남아 있을 때), 척추에 무게가 실리는 종목은 계속 제외.
   lower:[
-    ex("extension","레그 익스텐션","Leg Extension","대퇴사두",4,"12",60,true,true,false,"🦵",null,{tip:"골반 고정 · 등받이 밀착 · 킥·턴 벽차기 힘"}),
-    ex("legcurl","시티드 레그컬","Seated Leg Curl","햄스트링",4,"12",60,false,false,false,"🦵",null,{tip:"⚠️ 다리 저림이 심해지면 이 종목은 즉시 중단"}),
-    ex("hipext","케이블 힙 익스텐션","Cable Hip Extension","둔근",3,"좌우 12",60,false,false,true,"🍑",null,{tip:"자유형 킥의 출발점(엉덩이) · 상체를 세우고 허리 젖히지 않기 · 가벼운 무게로 끝까지"}),
-    ex("abduction","아웃사이 · 힙 어브덕션","Hip Abduction · 다리 벌리기","엉덩이 바깥(중둔근)",3,"15",60,false,false,true,"↔️",null,{tip:"골반 안정 → 롤링 시 하체 흔들림 감소 · 등받이 밀착"}),
-    ex("seatedcalf","시티드 카프레이즈","Seated Calf Raise","종아리·발목",3,"15",45,false,false,true,"🦶",null,{tip:"맨 위에서 발끝을 끝까지 펴고 1초 정지 — 킥 발목 범위 · 척추 부하 없음"}),
-    ex("pallof","팔로프 프레스","Pallof Press","코어(회전 버티기)",3,"좌우 10",45,false,false,true,"🧭",null,{tip:"케이블 옆에 서서 가슴 앞으로 밀고 2초 버티기 · 몸통이 돌아가지 않게 — 롤링 중 몸통 고정"}),
-    ex("birddog","버드독","Bird Dog","코어",3,"좌우 10",45,false,false,false,"🐕",0,{tip:"허리를 고정한 채 팔·다리 뻗기 · 스트림라인 자세 연습",unit:"회",bodyweight:true,reps:10}),
-    ex("sideplank","사이드 플랭크","Side Plank","코어",3,"좌우 30초",45,false,false,false,"📐",0,{tip:"좌우 각 30초 · 배영·자유형 롤링 시 옆구리 지지",unit:"초",bodyweight:true,reps:30}),
-    ex("deadbug","데드버그","Dead Bug","코어",3,"좌우 10",45,false,false,false,"🪲",0,{tip:"허리를 바닥에 붙인 채 · 물에서 하체가 가라앉지 않게",unit:"회",bodyweight:true,reps:10})
+    ex("hipthrust","힙 쓰러스트 머신","Hip Thrust Machine","대둔근(힙업 메인)",4,"10~12",90,true,false,true,"🍑",null,{tip:"패드에 날개뼈 걸치고 턱 당기기 · 갈비뼈 내린 채 엉덩이로 밀어 올리고 맨 위 1초 쥐어짜기 · 허리 젖히지 않기 · 다리 저림이 생기면 즉시 중단"}),
+    ex("hipext","케이블 킥백","Cable Glute Kickback","대둔근(엉덩이 아래 라인)",3,"좌우 12~15",60,false,false,false,"🍑",null,{tip:"상체를 살짝 숙여 고정 · 발뒤꿈치로 뒤로 밀며 엉덩이 끝까지 수축 · 허리 젖히지 않기 · 자유형 킥의 출발점"}),
+    ex("abduction","힙 어브덕션 (상체 숙여)","Hip Abduction · Lean Forward","중둔근·대둔근 상부(옆·윗 라인)",4,"12~15",60,false,true,false,"↔️",null,{tip:"상체를 앞으로 숙여 등받이에서 떼면 엉덩이 윗부분 자극 ↑ · 벌린 끝에서 1초 정지 · 마지막 세트 드롭세트 선택"}),
+    ex("legcurl","라잉 레그컬","Lying Leg Curl","햄스트링(엉덩이 밑 라인)",3,"10~12",60,false,false,false,"🦵",null,{tip:"골반을 패드에 붙인 채 · 내릴 때 3초 · ⚠️ 다리 저림이 심해지면 즉시 중단"}),
+    ex("extension","레그 익스텐션","Leg Extension","대퇴사두",3,"10~12",60,true,true,false,"🦵",null,{tip:"골반 고정 · 등받이 밀착 · 킥·턴 벽차기 힘"}),
+    ex("seatedcalf","시티드 카프레이즈","Seated Calf Raise","종아리·발목",2,"15",45,false,false,false,"🦶",null,{tip:"맨 위에서 발끝을 끝까지 펴고 1초 정지 — 킥 발목 범위 · 척추 부하 없음"}),
+    ex("pallof","팔로프 프레스","Pallof Press","코어(회전 버티기)",2,"좌우 12",45,false,false,false,"🧭",null,{tip:"케이블 옆에 서서 가슴 앞으로 밀고 2초 버티기 · 몸통이 돌아가지 않게 — 롤링 중 몸통 고정"}),
+    ex("sideplank","사이드 플랭크","Side Plank","코어",2,"좌우 30초",45,false,false,false,"📐",0,{tip:"좌우 각 30초 · 배영·자유형 롤링 시 옆구리 지지 · 허리 보호(맥길 운동)",unit:"초",bodyweight:true,reps:30}),
+    ex("birddog","버드독","Bird Dog","코어",2,"좌우 12",45,false,false,false,"🐕",0,{tip:"허리를 고정한 채 팔·다리 뻗기 · 뻗은 쪽 엉덩이를 꽉 조이기 · 허리 보호(맥길 운동)",unit:"회",bodyweight:true,reps:12})
   ],
   swim:[cardio("swim","수영 강습","자유형·배영 위주 · 평영·접영 제외","🏊")],
   rest:[]
 },
-    goal:{startW:82.0,goalW:75.5,startF:19.5,goalF:16.0,muscleFloor:37.0,muscleMin:35,muscleTarget:38,startWaist:86.2,goalWaist:82.0},
+    // V8.8: 당분간 하체는 일요일, 토요일은 휴식
+    week:[
+      ["mon","월","🏊","강습","swim","swim"],["tue","화","🏊","편하게","swim","swim"],["wed","수","💪","UPPER","gym","upper"],
+      ["thu","목","🏊","강습","swim","swim"],["fri","금","🏊","편하게","swim","swim"],["sat","토","😴","휴식","rest","rest"],["sun","일","🍑","LOWER+힙","gym","lower"]
+    ],
+    // V8.8: 12/2 InBody 기준 감량 목표(골격근 37kg 유지 + 체지방 16%)
+    goal:{startW:81.4,goalW:77.0,startF:20.2,goalF:16.0,muscleFloor:37.0,muscleMin:35,muscleTarget:38,startWaist:85.5,goalWaist:82.0},
     liftSeries:[["체스트프레스","chestpress"],["시티드로우","seatedrow"],["레그익스텐션","extension"]],
     // V8.5: 받은 InBody 결과지 전체 (time·추가 지표 포함). 결과지 값이 기기 기록보다 우선한다.
     bodySeeds:[
@@ -65,12 +72,12 @@ const PROFILES={
       eyebrowText:"BODYPROFILE · BLACK LIME · "+APP_VERSION,
       heroTitle:"척추는 지키고<br><span>머신으로 채운다</span>",
       ddayLabel:"2027.02 말 촬영",
-      phaseBar:'<div class="done">BUILD·CUT ✓</div><div class="active">REVERSE · 회복</div><div>CUT 2</div><div>D-DAY</div>',
-      weekSub:"헬스 수·토 · 수영 월·화·목·금 · 일요일 완전 휴식",
+      phaseBar:'<div class="done">BUILD·CUT ✓</div><div class="done">REVERSE ✓</div><div class="active">CUT 2 · 감량</div><div>D-DAY</div>',
+      weekSub:"헬스 수·일 · 수영 월·화·목·금 · 토요일 휴식",
       programSub:"등받이 머신 중심 · 척추 축부하 종목 제외",
-      daySelect:'<option value="upper">수요일 · UPPER</option><option value="lower">토요일 · LOWER + CORE</option><option value="swim">월·화·목·금 · 수영 강습</option><option value="rest">일요일 · 완전 휴식</option>',
-      programNote:'<b>11월 원칙</b> · 좌골신경 치료 중 — 스쿼트·RDL·레그프레스·벤치·크런치 제외 · 저림이 심해지면 그 종목은 즉시 중단<br><b>수영 보강</b> · 당기기 > 밀기 · 회전근개·후면어깨로 어깨 보호 · 팔로프·사이드 플랭크로 롤링 중 몸통 고정 · 수영 전날은 실패 지점까지 가지 않기',
-      goalSub:"InBody 270S 기준 · 82.0kg / 19.5% → 75.5kg / 16.0%",
+      daySelect:'<option value="upper">수요일 · UPPER</option><option value="lower">일요일 · LOWER + 힙업</option><option value="swim">월·화·목·금 · 수영 강습</option><option value="rest">토요일 · 휴식</option>',
+      programNote:'<b>12월 감량기</b> · 메인 종목은 매 세트 1~2회 남기고 끝내기 · 🎯 다음 목표를 보고 무게 조정<br><b>힙업</b> · 일요일 하체는 힙 쓰러스트 → 킥백 → 어브덕션 순서로 엉덩이 먼저 · 허리 젖히지 않고 엉덩이로 마무리<br><b>좌골신경</b> · 스쿼트·RDL·레그프레스·벤치·크런치 계속 제외 · 저림이 심해지면 그 종목은 즉시 중단',
+      goalSub:"InBody 270S 기준 · 12/2 81.4kg / 20.2% → 2월 말 77.0kg / 16.0%",
       muscleLabel:"골격근량 하한선",
       muscleText:"37.0kg 이상 사수",
       liftSub:"체스트프레스·시티드로우·레그 익스텐션 · 벤치·스쿼트는 아카이브",
@@ -176,7 +183,7 @@ let stopwatchId=null,audioContext=null;
 const PROGRAM=CFG.program;
 const CURRENT_IDS=new Set([...PROGRAM.upper,...PROGRAM.lower].map(x=>x.id));
 // [요일ID, 라벨, 이모지, 설명, 타입, 프로그램]
-const WEEK=[
+const WEEK=CFG.week||[
   ["mon","월","🏊","강습","swim","swim"],["tue","화","🏊","편하게","swim","swim"],["wed","수","💪",CFG.labels.upperShort,"gym","upper"],
   ["thu","목","🏊","강습","swim","swim"],["fri","금","🏊","편하게","swim","swim"],["sat","토","💪",CFG.labels.lowerShort,"gym","lower"],["sun","일","😴","휴식","rest","rest"]
 ];
@@ -192,7 +199,7 @@ const YOUTUBE={
   hipmachine:"힙쓰러스트 어덕션 머신",calfmachine:"카프레이즈 머신",crunch:"케이블 크런치",
   legraise:"행잉 레그레이즈",armcurlmachine:"암컬 머신",dipspushmachine:"딥스 푸시다운 머신",calf:"카프레이즈",swim:"수영 자유형 배영",
   reversepecdeck:"리버스 펙덱 플라이",abduction:"힙 어브덕션 머신",adduction:"힙 어덕션 머신",seatedcalf:"시티드 카프레이즈",
-  birddog:"버드독 허리 재활",sideplank:"사이드 플랭크",deadbug:"데드버그 허리 재활"
+  birddog:"버드독 허리 재활",sideplank:"사이드 플랭크",deadbug:"데드버그 허리 재활",hipthrust:"힙 쓰러스트 머신 자세"
 };
 
 const ALTERNATIVES={
@@ -200,7 +207,8 @@ const ALTERNATIVES={
   chestpress:["기본 운동","프라임 플랫 체스트프레스","왓슨 애니멀 체스트프레스","인클라인 머신 프레스","바벨 벤치프레스(의사 허용 시)"],
   seatedrow:["기본 운동","체스트 서포티드 로우","수퍼도지바","케이블 시티드로우"],
   pecdeck:["기본 운동","케이블 크로스오버"],straightarm:["기본 운동","로프 스트레이트암 풀다운","풀오버 머신"],
-  extrot:["기본 운동","밴드 외회전","옆으로 누워 덤벨 외회전"],pallof:["기본 운동","밴드 팔로프 프레스"],hipext:["기본 운동","글루트 킥백 머신"],reversepecdeck:["기본 운동","케이블 리어델트 플라이"],
+  extrot:["기본 운동","밴드 외회전","옆으로 누워 덤벨 외회전"],pallof:["기본 운동","밴드 팔로프 프레스"],hipext:["기본 운동","글루트 킥백 머신"],
+  hipthrust:["기본 운동","글루트 드라이브 머신","스미스 힙 쓰러스트","덤벨 글루트 브릿지"],reversepecdeck:["기본 운동","케이블 리어델트 플라이"],
   abduction:["기본 운동","케이블 힙 어브덕션"],adduction:["기본 운동","케이블 힙 어덕션"],
   seatedcalf:["기본 운동","레그프레스 카프레이즈(가벼운 무게)"],
   birddog:["기본 운동"],sideplank:["기본 운동","무릎 대고 사이드 플랭크"],deadbug:["기본 운동"],
@@ -375,7 +383,7 @@ function renderWeek(){
   weekGrid.innerHTML=WEEK.map(([id,l,em,desc,type],i)=>{
     const date=isoAdd(m,i),key=`${date}_${id}`,checked=!!state.attendance[key],catchup=state.catchups[key];
     const isToday=date===today();
-    return`<label class="day ${type}"${isToday?' style="box-shadow:inset 0 0 0 2px var(--lime)"':""}><input data-att="${key}" type="checkbox" ${checked?"checked":""} ${id==="sun"?"disabled":""}><b>${l} ${em}</b><small>${desc}</small>${catchup?'<span class="catchmark">보충 ✓</span>':""}</label>`;
+    return`<label class="day ${type}"${isToday?' style="box-shadow:inset 0 0 0 2px var(--lime)"':""}><input data-att="${key}" type="checkbox" ${checked?"checked":""} ${type==="rest"?"disabled":""}><b>${l} ${em}</b><small>${desc}</small>${catchup?'<span class="catchmark">보충 ✓</span>':""}</label>`;
   }).join("");
   weekGrid.querySelectorAll("[data-att]").forEach(x=>x.onchange=()=>{state.attendance[x.dataset.att]=x.checked;save();renderSummary()});
 }
@@ -591,12 +599,14 @@ function renderWorkout(){
       <div><div class="extitle"><a href="${youtube(it.id)}" target="_blank" rel="noopener">${index+1}. ${it.ko}<span>${it.en}</span></a>${it.main?'<span class="pill">⭐ 중량 사수</span>':""}</div>
       <div class="badges"><span class="badge ${it.main?"main":""}">${it.type==="cardio"?it.en:`${count}×${it.reps}${it.unit==="초"||/[회초]$/.test(it.reps)?"":"회"}`}</span>${it.rest?`<span class="badge">휴식 ${it.rest}초</span>`:""}<span class="badge">${it.part}</span>${altName(it.id)!=="기본 운동"?`<span class="badge new">대체: ${altName(it.id)}</span>`:""}${it.newMachine?'<span class="badge new">NEW 머신 · 첫 중량 입력</span>':""}</div>
       <p class="prev">${it.type==="cardio"?(prev&&prev.performed?`지난 수행: ${shortDate(prev.date)}`:""):prev?`${prev.performed?"지난 세션":"지난 세션(미수행)"}: ${prev.summary}`:it.newMachine?"첫 사용 · 머신 중량을 입력하세요":it.bodyweight?"맨몸 운동 · 반복/시간만 기록":"지난 세션 기록 없음"}</p>${it.tip?`<p class="tip">${it.tip}</p>`:""}
+      ${(()=>{const t=nextTarget(it);if(!t)return"";const cur=topWeight(it.id);return`<div class="nexttarget ${t.type}"><span>🎯 다음 목표 · ${t.text}</span>${t.weight&&cur!==t.weight?`<button class="settoolbtn" data-applytarget="${it.id}" data-w="${t.weight}">${t.weight}kg 적용</button>`:""}</div>`})()}
       ${status?`<div class="status ${status.type}" data-main-status="${it.id}">${status.text}</div>`:""}${alt}${drop}
       <div class="sets">${rows}</div>${it.type==="strength"?`<div class="settools"><span>${setToolText(it)}</span><div><button class="settoolbtn remove" data-setcount="-1" data-exid="${it.id}">− 세트</button> <button class="settoolbtn add" data-setcount="1" data-exid="${it.id}">＋ 세트</button></div></div>`:""}<textarea class="memo" data-note="${session}_${it.id}" placeholder="운동 메모">${state.notes[`${session}_${it.id}`]||""}</textarea></div>
     </article>`;
   }).join("");
   exerciseList.querySelectorAll("[data-step]").forEach(bindHoldStep);
   exerciseList.querySelectorAll("[data-setcount]").forEach(b=>b.onclick=()=>changeSetCount(b.dataset.exid,n(b.dataset.setcount)));
+  exerciseList.querySelectorAll("[data-applytarget]").forEach(b=>b.onclick=()=>applyTarget(b.dataset.applytarget,n(b.dataset.w)));
   exerciseList.querySelectorAll("[data-loadprev]").forEach(b=>b.onclick=()=>loadPreviousField(b));
   exerciseList.querySelectorAll("[data-field]").forEach(x=>{x.oninput=()=>updateSetInput(x);x.onchange=()=>{updateSetInput(x);guardInput(x)}});
   exerciseList.querySelectorAll("[data-check]").forEach(x=>x.onchange=()=>toggleSet(x));
@@ -724,8 +734,9 @@ function getStats(){
 function renderSummary(){
   const st=getStats();doneMetric.textContent=st.percent+"%";volumeMetric.textContent=Math.round(st.volume).toLocaleString()+"kg";timeMetric.textContent=fmt(elapsedSeconds());
   const m=startOfWeek();let attended=0;
-  WEEK.slice(0,6).forEach(([id],i)=>{if(state.attendance[`${isoAdd(m,i)}_${id}`])attended++});
-  attendanceBadge.textContent=`활동 출석 ${attended}/6`;
+  const active=WEEK.map((w,i)=>[w,i]).filter(([w])=>w[4]!=="rest");
+  active.forEach(([[id],i])=>{if(state.attendance[`${isoAdd(m,i)}_${id}`])attended++});
+  attendanceBadge.textContent=`활동 출석 ${attended}/${active.length}`;
 }
 function sameAlternative(d,name){
   const want=name||"기본 운동",got=d?.alternative||"기본 운동";
@@ -779,6 +790,46 @@ function mainLiftStatus(id){
   const prev=hist.at(-1);if(current>=prev)return{type:"good",text:"근손실 방어 중 · 지난 중량 유지/상승"};
   if(hist.length>1&&prev<hist.at(-2)&&current<prev)return{type:"warn",text:"⚠️ 2회 연속 중량 하락 · 칼로리 +100 / 회복 점검"};
   return{type:"warn",text:"중량 소폭 하락 · 다음 세션까지 관찰"};
+}
+// ---------- 다음 목표 (V8.8) ----------
+function repRange(it){
+  if(!it||it.type!=="strength"||it.bodyweight||it.unit==="초")return null;
+  const nums=(String(it.reps).match(/\d+/g)||[]).map(Number);if(!nums.length)return null;
+  return nums.length>=2?{lo:nums[0],hi:nums[1]}:{lo:Math.max(1,nums[0]-3),hi:nums[0]};
+}
+function performedHistory(id,name){
+  const fam=family(activeProgramDay());
+  return state.sessions.filter(s=>family(s.day)===fam&&s.date!==today()&&s.details?.[id]&&sameAlternative(s.details[id],name)&&performedDetail(s.details[id]))
+    .sort((a,b)=>String(b.date).localeCompare(String(a.date)))
+    .map(s=>({date:s.date,sets:(s.details[id].sets||[]).filter(x=>x&&x.completed&&n(x.weight)>0)})).filter(h=>h.sets.length);
+}
+function weightStep(hist,W){
+  const ws=[...new Set(hist.flatMap(h=>h.sets.map(x=>n(x.weight))))].sort((a,b)=>a-b);
+  let step=0;for(let i=1;i<ws.length;i++){const d=Math.round((ws[i]-ws[i-1])*10)/10;if(d>=1&&(!step||d<step))step=d}
+  if(!step)step=W<20?1:W<60?2.5:5;
+  return Math.min(step,Math.max(2.5,Math.round(W*.12*2)/2));
+}
+function nextTarget(it){
+  const r=repRange(it);if(!r)return null;
+  const name=altName(it.id),hist=performedHistory(it.id,name);if(!hist.length)return null;
+  const top=h=>Math.max(...h.sets.map(x=>n(x.weight)));
+  const W=top(hist[0]),atW=hist[0].sets.filter(x=>n(x.weight)===W),reps=atW.map(x=>n(x.reps));
+  const step=weightStep(hist,W),fmtW=v=>Math.round(v*10)/10;
+  if(atW.length>=2&&reps.every(x=>x>=r.hi))return{type:"up",weight:fmtW(W+step),text:`${fmtW(W+step)}kg로 올리기 · ${r.lo}회 이상이면 성공`};
+  if(reps.some(x=>x<r.lo)){
+    const same=[];for(const h of hist){if(top(h)!==W)break;same.push(h.sets.filter(x=>n(x.weight)===W).reduce((a,x)=>a+n(x.reps),0))}
+    if(same.length>=3&&same[0]<=same[2])return{type:"down",weight:fmtW(W-step),text:`${W}kg ${same.length}회 연속 정체 · ${fmtW(W-step)}kg로 내려 ${r.hi}회까지 다시 쌓기`};
+    return{type:"hold",weight:W,text:`${W}kg 유지 · 모든 세트 ${r.lo}회 이상`};
+  }
+  return{type:"hold",weight:W,text:`${W}kg 유지 · 반복 늘리기 (목표 ${r.hi}회)`};
+}
+function applyTarget(id,w){
+  const it=getProgram().find(x=>x.id===id);if(!it)return;
+  seedVisibleExercise(id,altName(id));
+  let changed=0;
+  for(let i=1;i<=setCount(it);i++){const k=`${sessionKey()}_${id}_s${i}`,r=state.setData[k]||{};if(r.completed)continue;state.setData[k]={...r,weight:w};changed++}
+  captureExercise(id,altName(id));save();renderWorkout();renderSummary();
+  toast(changed?`🎯 ${it.ko.replace(/^A\d · /,"")} ${w}kg 적용 (${changed}세트)`:"완료한 세트는 바꾸지 않았어요");
 }
 function topWeight(id){const it=getProgram().find(x=>x.id===id);if(!it)return 0;let top=0;for(let i=1;i<=setCount(it);i++)top=Math.max(top,n(state.setData[`${sessionKey()}_${id}_s${i}`]?.weight));return top}
 function updateMainStatuses(){document.querySelectorAll("[data-main-status]").forEach(el=>{const st=mainLiftStatus(el.dataset.mainStatus);el.className=`status ${st.type}`;el.textContent=st.text})}
@@ -917,7 +968,7 @@ function renderDashboard(){
 }
 function isCatchup(s){return !!s.catchupFor||Object.values(state.catchups).some(c=>c&&c.performedOn===s.date&&c.program===family(s.day))}
 function dayLabel(d){const f=family(d);return f==="upper"?CFG.labels.upper:f==="lower"?CFG.labels.lower:f==="swim"?"수영":f==="run"?"러닝":d}
-const ARCHIVE_NAMES={shouldermachine:"숄더프레스 머신",adduction:"힙 어덕션 머신",hipmachine:"힙 머신",calfmachine:"카프레이즈 머신",cablecurl:"케이블 컬",pushdown:"케이블 푸시다운",incline:"인클라인 프레스",bench:"벤치프레스",squat:"백스쿼트",legpress:"레그프레스",hacksquat:"핵스쿼트",crunch:"케이블 크런치",legraise:"행잉 레그레이즈",row:"바벨 로우",inclineDb:"인클라인 덤벨프레스",shoulder:"덤벨 숄더프레스",lateral:"사이드 레터럴",curl:"덤벨 컬",rdl:"루마니안 데드리프트",lunge:"워킹 런지",calf:"카프레이즈",plank:"플랭크",armSuperset:"팔 슈퍼세트",lateralFace:"레터럴+페이스풀"};
+const ARCHIVE_NAMES={deadbug:"데드버그",shouldermachine:"숄더프레스 머신",adduction:"힙 어덕션 머신",hipmachine:"힙 머신",calfmachine:"카프레이즈 머신",cablecurl:"케이블 컬",pushdown:"케이블 푸시다운",incline:"인클라인 프레스",bench:"벤치프레스",squat:"백스쿼트",legpress:"레그프레스",hacksquat:"핵스쿼트",crunch:"케이블 크런치",legraise:"행잉 레그레이즈",row:"바벨 로우",inclineDb:"인클라인 덤벨프레스",shoulder:"덤벨 숄더프레스",lateral:"사이드 레터럴",curl:"덤벨 컬",rdl:"루마니안 데드리프트",lunge:"워킹 런지",calf:"카프레이즈",plank:"플랭크",armSuperset:"팔 슈퍼세트",lateralFace:"레터럴+페이스풀"};
 // 종목 표시 이름 (현재 프로그램 → 이전 프로그램 순)
 function exName(id){const it=[...PROGRAM.upper,...PROGRAM.lower,...PROGRAM.swim].find(x=>x.id===id);return it?it.ko.replace(/^A\d · /,""):ARCHIVE_NAMES[id]||id}
 function renderArchive(){
